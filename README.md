@@ -11,6 +11,9 @@ Read English PDFs and webpages with Bangla help.
 - **Words inside the meaning box work too**: double-click any word in it (a meaning, a definition, the sentence) to
   look that one up; the ← button goes back. The 🔍 button searches Google for the word's Bangla meaning with a
   mnemonic, in a small window beside the page (not a new tab).
+- **Put the meaning box where you like**: drag it by its top line and it stays there for the next words too (the pin
+  button brings it back beside the word). Drag its bottom-right corner to resize it, and the compact button shows
+  only the meaning. Shobdo remembers all three.
 - **Word family**: the meaning box lists the word's other parts of speech with their Bangla meaning
   (decide → *n.* decision, *adj.* decisive). Click one to look it up.
 - **Select text** and click **Translate** to translate a phrase or paragraph. The icons under the translation open
@@ -41,7 +44,8 @@ Read English PDFs and webpages with Bangla help.
   with the word you just looked up highlighted. **Download** (.txt, .md or PDF) saves the list: each word's Bangla
   and English meaning, the sentence it's in and its pages, then a shuffled list of the words for active recall. The × on a word crosses it out of
   that PDF's list (and its underline there); *Crossed out* at the bottom puts it back. Saved words get a solid underline and looked-up words a dotted one.
-  On websites, a "N of your words" button appears in the corner.
+  On websites, a small 📖 *N* button in the corner opens the list of your words on that page. Drag the button (or
+  the list's title) to move it, and drag the list's top-left corner to resize it.
 - **Download full PDF with highlights** (Notes tab): writes your highlights and notes into a copy of the PDF as
   standard annotations, so Adobe Reader, Chrome, Edge and Preview show them.
   **Download only the highlights** makes a short PDF with just the highlighted text and your notes, page by page.

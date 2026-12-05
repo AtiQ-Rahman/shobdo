@@ -8,18 +8,24 @@
   const CSS = `
   :host { all: initial; }
   .wrap { --surface: #fff; --ink: #1c2421; --muted: #5e6b66; --rule: #e3e8e6; --green: #006a4e; --tint: #e7f2ee; --on-green: #fff;
-    position: fixed; right: 16px; bottom: 16px; z-index: 2147483646; font: var(--ui-fs, 16px)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+    position: fixed; right: var(--pr, 16px); bottom: var(--pb, 16px); z-index: 2147483646; font: var(--ui-fs, 16px)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
     display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   @media (prefers-color-scheme: dark) { .wrap { --surface: #18201d; --ink: #e6ece9; --muted: #9aa8a2; --rule: #2c3833; --green: #4fc69a; --tint: #1f3029; --on-green: #0f1a16; } }
   button { font: inherit; color: inherit; }
-  .chip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
-    background: var(--green); color: var(--on-green); font-weight: 600; font-size: 0.929em; box-shadow: 0 4px 16px rgba(0, 40, 28, .25); }
-  .chip svg { width: 15px; height: 15px; }
+  .chip { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; min-width: 2.2em; height: 2.2em; box-sizing: border-box; justify-content: center; padding: 0 11px 0 10px; border-radius: 999px;
+    background: var(--green); color: var(--on-green); font-weight: 600; font-size: 0.929em; user-select: none; box-shadow: 0 4px 16px rgba(0, 40, 28, .25); }
+  .chip svg { width: 15px; height: 15px; flex: none; }
+  .chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
   .chip:focus-visible, .row:focus-visible, .x:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .panel { width: 21.4em; max-width: calc(100vw - 32px); max-height: min(30em, 70vh); overflow: auto; background: var(--surface);
+  .panel { width: var(--pw, 21.4em); max-width: calc(100vw - 16px); max-height: min(var(--ph, 30em), calc(100vh - var(--pb, 16px) - 64px)); overflow: auto; background: var(--surface);
     border: 1px solid var(--rule); border-top: 3px solid var(--green); border-radius: 10px; box-shadow: 0 10px 30px rgba(10, 40, 30, .2);
     scrollbar-width: thin; }
-  .head { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; }
+  .head { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; cursor: grab; }
+  .grip { position: absolute; left: 0; top: 0; width: 16px; height: 16px; cursor: nwse-resize; color: var(--muted); opacity: .6; }
+  .grip:hover { opacity: 1; color: var(--green); }
+  .grip svg { width: 10px; height: 10px; margin: 2px 0 0 2px; display: block; }
+  .moving, .moving * { cursor: grabbing !important; user-select: none; }
+  .sizing, .sizing * { cursor: nwse-resize !important; user-select: none; }
   .head b { font-size: 1em; }
   .head p { margin: 0; font-size: 0.857em; color: var(--muted); }
   .x { all: unset; cursor: pointer; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
@@ -87,14 +93,16 @@
       host = document.createElement("bpd-words");
       host.style.setProperty("--ui-fs", uiFs + "px");
       root = host.attachShadow({ mode: "closed" });
-      root.addEventListener("click", onClick);
+      root.addEventListener("click", onClick, true);
+      root.addEventListener("pointerdown", onDown);
       document.documentElement.appendChild(host);
     }
+    applyUi();
     const open = root.querySelector(".panel") && !root.querySelector(".panel").hidden;
     const saved = found.filter((w) => w.saved).length;
     root.innerHTML = `<style>${CSS}</style><div class="wrap">
       <div class="panel" ${open ? "" : "hidden"} role="dialog" aria-label="Your words on this page">
-        <div class="head"><div><b>Your words on this page</b><p>${saved} saved${found.length - saved ? ` · ${found.length - saved} looked up now` : ""}</p></div>
+        <div class="head"><span class="grip" title="Drag to make the panel bigger or smaller"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 9 9 1M1 5 5 1"/></svg></span><div><b>Your words on this page</b><p>${saved} saved${found.length - saved ? ` · ${found.length - saved} looked up now` : ""}</p></div>
           <button class="x" data-act="min" title="Minimize" aria-label="Minimize">✕</button></div>
         <div class="bar"><button class="tog" data-act="recall" aria-pressed="${recall}" title="Hide meanings so you can test yourself. Click a hidden meaning to check it.">Recall mode</button>
           <button class="all" data-act="all" ${recall ? "" : "hidden"}>Show all</button></div>
@@ -112,12 +120,62 @@
       ${page && !page.saved && !nudgeOff && page.fromHere >= 3 && !open ? `<div class="nudge" role="group" aria-label="Save this page">
         <span>You saved ${page.fromHere} words here. Save the page?</span>
         <button class="yes" data-act="save">Save</button><button class="no" data-act="nonudge" title="Not now" aria-label="Not now">✕</button></div>` : ""}
-      <button class="chip" data-act="toggle" aria-expanded="${open}">${ICON}${found.length} of your words</button>
+      <button class="chip" data-act="toggle" aria-expanded="${open}" aria-label="${found.length} of your words on this page" title="${found.length} of your words on this page · click to open, drag to move">${ICON}<b>${found.length}</b></button>
     </div>`;
   }
 
+  // Move the panel (drag its header or the round button) and resize it (drag its top-left corner).
+  // It stays anchored to the bottom-right, so it opens upward from the button wherever you put it.
+  let ui = {}; // { r, b: distance from the right / bottom edge, w, h: panel size } in px
+  chrome.storage.local.get("wordsUi").then((r) => { ui = r.wordsUi || {}; applyUi(); }, () => {});
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  function applyUi() {
+    if (!host) return;
+    const set = (k, v) => v == null ? host.style.removeProperty(k) : host.style.setProperty(k, v + "px");
+    const wrap = root?.querySelector(".wrap");
+    const ww = wrap?.offsetWidth || 200, wh = wrap?.offsetHeight || 40;
+    set("--pr", ui.r == null ? null : clamp(ui.r, 0, Math.max(0, innerWidth - ww)));
+    set("--pb", ui.b == null ? null : clamp(ui.b, 0, Math.max(0, innerHeight - Math.min(wh, 60))));
+    set("--pw", ui.w == null ? null : clamp(ui.w, 220, innerWidth - 16));
+    set("--ph", ui.h);
+  }
+  addEventListener("resize", applyUi);
+  let drag = null, dragged = false;
+  function onDown(e) {
+    if (e.button !== 0) return;
+    const grip = e.target.closest(".grip"), chip = e.target.closest(".chip");
+    if (!grip && !chip && !(e.target.closest(".head") && !e.target.closest("button"))) return;
+    const wrap = root.querySelector(".wrap"), panel = root.querySelector(".panel"), r = wrap.getBoundingClientRect();
+    drag = { mode: grip ? "size" : "move", x: e.clientX, y: e.clientY, r: innerWidth - r.right, b: innerHeight - r.bottom,
+      w: panel.offsetWidth, h: panel.offsetHeight, wrap, chip: !!chip };
+    dragged = false;
+    if (!chip) e.preventDefault(); // keep the button focusable for a plain click
+  }
+  addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!dragged && Math.abs(dx) + Math.abs(dy) < 4) return;
+    dragged = true;
+    drag.wrap.classList.add(drag.mode === "size" ? "sizing" : "moving");
+    if (drag.mode === "size") {
+      ui.w = Math.round(clamp(drag.w - dx, 220, innerWidth - 16));
+      ui.h = Math.round(clamp(drag.h - dy, 120, innerHeight - 80));
+    } else {
+      ui.r = Math.round(drag.r - dx); ui.b = Math.round(drag.b - dy);
+    }
+    applyUi();
+  }, true);
+  addEventListener("pointerup", () => {
+    if (!drag) return;
+    drag.wrap.classList.remove("moving", "sizing");
+    drag = null;
+    if (dragged) chrome.storage.local.set({ wordsUi: ui }).catch(() => {});
+    setTimeout(() => { dragged = false; }); // after the click that ends a drag has been swallowed
+  }, true);
+
   const next = new Map();
   function onClick(e) {
+    if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); return; } // that was a drag, not a click
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.act === "toggle") {

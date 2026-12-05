@@ -19,7 +19,11 @@
   .box { width: 24.3em; max-width: calc(100vw - 16px); max-height: min(32.9em, calc(100vh - 16px)); overflow: auto;
     background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--green);
     border-radius: 4px 10px 10px 4px; box-shadow: 0 10px 30px rgba(10, 40, 30, .18);
-    scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+    scrollbar-width: thin; scrollbar-color: var(--rule) transparent;
+    resize: both; min-width: 15em; min-height: 4em; }
+  .box.compact .sec:not(.hlrow), .box.compact .foot, .box.compact .alts { display: none; }
+  .head { cursor: grab; }
+  .box.moving, .box.moving .head { cursor: grabbing; user-select: none; }
   .box.in { animation: pop .12s ease-out; }
   @keyframes pop { from { opacity: 0; transform: translateY(4px); } }
   @media (prefers-reduced-motion: reduce) { .box.in { animation: none; } }
@@ -119,10 +123,14 @@
     search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>`,
     gt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h8M8 3v2M6 5c.5 3 2.5 6 5 7M10 5c-.5 3-2.5 6-6 8"/><path d="m12 21 4-9 4 9M13.5 18h5"/></svg>`,
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>`,
+    min: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>`,
+    max: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`,
+    pin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 4H7l3-4z"/></svg>`,
     close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
     clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`
   };
-  const TITLES = { speak: "Pronounce", save: "Save to My words", copy: "Copy English word", search: "Search on Google", gt: "Open in Google Translate", close: "Close" };
+  const TITLES = { speak: "Pronounce", save: "Save to My words", copy: "Copy English word", search: "Search on Google", gt: "Open in Google Translate", close: "Close",
+    min: "Compact: only the meaning", max: "Show everything", pin: "Unpin: open next to the word again" };
   const POS = { noun: "n.", verb: "v.", adjective: "adj.", adverb: "adv.", pronoun: "pron.", preposition: "prep.",
     conjunction: "conj.", interjection: "interj.", abbreviation: "abbr.", article: "art.", exclamation: "excl.", other: "also" };
   const pos = (p) => POS[String(p || "").toLowerCase()] || p || "";
@@ -138,6 +146,55 @@
   chrome.storage.onChanged.addListener((c) => { if (c.aiList) aiList = c.aiList.newValue || globalThis.SHOBDO_AI_DEFAULT || []; });
   const aiIcon = (id) => chrome.runtime.getURL(`icons/ai/${id}.png`);
   const ais = () => (globalThis.SHOBDO_AI || []).filter((a) => aiList.includes(a.id));
+  // Where the box sits and how big it is, as the reader left it: { w, h, pin: { x, y }, compact }.
+  let ui = {};
+  chrome.storage.local.get("boxUi").then((r) => { ui = r.boxUi || {}; }, () => {});
+  chrome.storage.onChanged.addListener((c) => { if (c.boxUi) ui = c.boxUi.newValue || {}; });
+  const saveUi = () => chrome.storage.local.set({ boxUi: ui }).catch(() => {});
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+
+  // Drag the box by its header; it then stays there (pinned) for the next words too.
+  let drag = null, resizing = false;
+  function onBoxDown(e) {
+    if (e.button !== 0) return;
+    const r = box.getBoundingClientRect();
+    if (e.clientX > r.right - 18 && e.clientY > r.bottom - 18) { // the resize corner: let it grow down to the window's edge
+      resizing = true;
+      box.style.maxHeight = window.innerHeight - r.top - 8 + "px";
+      return;
+    }
+    if (!e.target.closest(".head") || e.target.closest("button")) return;
+    e.preventDefault();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    box.classList.add("moving");
+  }
+  function onMove(e) {
+    if (!drag) return;
+    const x = clamp(e.clientX - drag.dx, 0, window.innerWidth - box.offsetWidth);
+    const y = clamp(e.clientY - drag.dy, 0, window.innerHeight - 40);
+    box.style.left = x + "px"; box.style.top = y + "px";
+    box.style.maxHeight = Math.min(maxH(), window.innerHeight - y - 8) + "px";
+  }
+  function onUp() {
+    if (drag) {
+      drag = null;
+      box.classList.remove("moving");
+      ui.pin = { x: parseFloat(box.style.left), y: parseFloat(box.style.top) };
+      saveUi();
+      if (cur) paint(lastRect); // shows the unpin button
+    }
+    if (resizing) {
+      resizing = false;
+      if (box.style.width || box.style.height) {
+        ui.w = box.offsetWidth; ui.h = box.offsetHeight;
+        box.style.height = ""; // the height becomes the most it may take; short meanings stay short
+        saveUi();
+      }
+      place(lastRect);
+    }
+  }
+  function maxH() { return ui.h || 32.9 * parseFloat(getComputedStyle(box).fontSize); }
+
   function ensure() {
     if (host && host.isConnected) return;
     host = document.createElement("bpd-bubble");
@@ -147,6 +204,10 @@
     bar = root.querySelector(".bar");
     box.addEventListener("click", onBoxClick);
     box.addEventListener("dblclick", onBoxDblClick);
+    box.addEventListener("pointerdown", onBoxDown);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("mouseup", onUp, true); // the native resize corner doesn't always send pointerup
     bar.addEventListener("mousedown", (e) => e.preventDefault()); // keep the page selection
     bar.addEventListener("click", (e) => {
       const b = e.target.closest("button");
@@ -179,6 +240,8 @@
     if (!b || !cur) return;
     const act = b.dataset.act;
     if (act === "close") hide();
+    if (act === "min") { ui.compact = !ui.compact; saveUi(); box.scrollTop = 0; paint(lastRect); }
+    if (act === "pin") { delete ui.pin; saveUi(); paint(lastRect); }
     if (act === "v500") { send({ type: "openVocab", n: +b.dataset.n }); hide(); }
     if (act === "form") lookInside(b.dataset.w);
     if (act === "back") { const m = back.pop(); if (m) { cur = m; seq++; box.scrollTop = 0; paint(lastRect); } }
@@ -248,9 +311,20 @@
   }
 
   function place(rect) {
-    const W = box.offsetWidth || 340, gap = 10, pad = 8;
+    const gap = 10, pad = 8;
+    box.classList.toggle("compact", !!ui.compact);
+    box.style.width = ui.w ? Math.min(ui.w, window.innerWidth - 2 * pad) + "px" : "";
+    const W = box.offsetWidth || 340, H = Math.min(maxH(), window.innerHeight - 2 * pad);
+    if (ui.pin) {
+      const top = clamp(ui.pin.y, pad, window.innerHeight - 120);
+      box.style.left = clamp(ui.pin.x, pad, window.innerWidth - W - pad) + "px";
+      box.style.top = top + "px";
+      box.style.maxHeight = Math.min(H, window.innerHeight - top - pad) + "px";
+      return;
+    }
+    if (!rect) return;
     box.style.left = Math.min(Math.max(pad, rect.left), window.innerWidth - W - pad) + "px";
-    box.style.maxHeight = "";
+    box.style.maxHeight = H + "px";
     const h = box.offsetHeight;
     const below = window.innerHeight - rect.bottom - gap - pad, above = rect.top - gap - pad;
     const down = h <= below || (h > above && below >= above);
@@ -261,9 +335,10 @@
 
   // ---------- rendering ----------
   function head(word, phonetic, tools, saved) {
+    tools = tools.filter((t) => t !== "close").concat(ui.pin ? ["pin"] : [], ui.compact ? ["max"] : ["min"], ["close"]);
     const b = back.length ? `<button class="ib back" data-act="back" title="Back to “${esc(back[back.length - 1].mode === "passage" ? "Translation" : back[back.length - 1].text)}”">${ICON.back}</button>` : "";
     return `<div class="head">${b}<span class="word" title="${esc(word)}">${esc(word)}</span><span class="ph">${esc(phonetic || "")}</span>
-      <span class="tools">${tools.map((t) => `<button class="ib${t === "save" && saved ? " on" : ""}" data-act="${t}" title="${saved && t === "save" ? "Saved — click to remove" : TITLES[t]}">${ICON[t]}</button>`).join("")}</span></div>`;
+      <span class="tools">${tools.map((t) => `<button class="ib${t === "save" && saved ? " on" : ""}" data-act="${t === "max" ? "min" : t}" title="${saved && t === "save" ? "Saved — click to remove" : TITLES[t]}">${ICON[t]}</button>`).join("")}</span></div>`;
   }
 
   // "Open in" row: Google Translate, then the AI chat sites chosen in Settings.

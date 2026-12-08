@@ -57,13 +57,7 @@
   .v5:hover { color: var(--green); }
   .v5:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
   .basef span { font-family: ${BN}; }
-  .pic { margin: 10px 0 0; }
-  .pic button { all: unset; cursor: pointer; display: block; }
-  .pic button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-  .pic img { display: block; max-width: 100%; max-height: 150px; border-radius: 6px; border: 1px solid var(--rule); }
-  .pic figcaption { margin-top: 3px; font-size: 0.714em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pic a { color: inherit; }
-  .box.compact .pic { display: none; }
+  .emo { font-size: 1.286em; letter-spacing: 2px; }
   .alts { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
   .pos { font-style: italic; color: var(--muted); font-family: Georgia, serif; }
   .terms { font-family: ${BN}; font-size: 1.071em; }
@@ -415,15 +409,6 @@
     return 0;
   }
 
-  // A Vocab 500 word's picture, from vocab/img/, with who made it and its license (as CC licenses ask).
-  // Clicking it opens the word's card.
-  function picture(n) {
-    const w = (globalThis.SHOBDO_V500 || [])[n - 1], c = (globalThis.SHOBDO_V500_IMG || {})[w];
-    if (!c) return "";
-    return `<figure class="pic"><button data-act="v500" data-n="${n}" title="Open its Vocab 500 card"><img src="${chrome.runtime.getURL(`vocab/img/${encodeURIComponent(w)}.webp`)}" alt=""></button>` +
-      `<figcaption><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.t || "Picture")}</a>${c.by ? ` by ${esc(c.by)}` : ""} · ${esc(c.lic)}</figcaption></figure>`;
-  }
-
   function renderWord(m) {
     const bnWord = isBn(m.text);
     let h = `<div class="top">` + head(m.text, "", ["speak", "save", "search", "copy", "close"], m.saved);
@@ -440,6 +425,8 @@
     if (m.off?.base) meta.push(`<span class="basef">Base form: <b>${esc(m.off.base.word)}</b>${m.off.base.bn ? ` <span>${esc(m.off.base.bn)}</span>` : ""}</span>`);
     const v5 = vocabNo(m);
     if (v5) meta.push(`<button class="v5" data-act="v500" data-n="${v5}" title="One of the Vocab 500 words: open its card (memory trick, close words, quiz)">Vocab 500 · #${v5}</button>`);
+    const emo = v5 && (globalThis.SHOBDO_V500_EMOJI || {})[globalThis.SHOBDO_V500[v5 - 1]];
+    if (emo) meta.push(`<span class="emo" title="A hint for the meaning">${esc(emo)}</span>`);
     if (meta.length) h += `<div class="meta">${meta.join("")}</div>`;
 
     // Alternatives: online dictionary groups by part of speech, then offline terms not shown yet.
@@ -453,7 +440,6 @@
     const rest = offTerms.filter((x) => !shown.has(x)).slice(0, 8);
     if (rest.length) rows.push([rows.length ? "also" : "", rest]);
     if (rows.length) h += `<div class="alts">` + rows.map(([p, t]) => `<span class="pos">${esc(p)}</span><span class="terms${bnWord ? " en" : ""}">${t.map(esc).join(", ")}</span>`).join("") + `</div>`;
-    if (v5) h += picture(v5);
     h += `</div>`;
     h += hlRow(m);
     h += formsSection(m.off?.forms);

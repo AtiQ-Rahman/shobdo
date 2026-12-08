@@ -50,8 +50,7 @@
     {
       "resources": [
         "viewer.html",
-        "icons/ai/*.png",
-        "vocab/img/*.webp"
+        "icons/ai/*.png"
       ],
       "matches": [
         "<all_urls>"

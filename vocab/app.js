@@ -101,14 +101,11 @@ return `<div class="gw${me?' me':''}"><div class="gwh">${link?`<a href="#/w/${x.
 // a word, everything about it (the back of the card)
 function backHtml(n){const d=D(n),w=VWL[n-1];if(!d)return `<p class="soon">The meaning, memory trick and example for this word aren't written yet.</p>`;const gs=groupsOf(n);
 return `<div class="back">
-<p class="bnm">${esc(d.bn)}</p><p class="enm">${esc(d.en)}</p>${picHtml(w)}
+<p class="bnm">${esc(d.bn)}</p><p class="enm">${esc(d.en)}</p>${typeof EMOJI!='undefined'&&EMOJI[w]?`<p class="emo" aria-hidden="true">${esc(EMOJI[w])}</p>`:''}
 <div class="hook"><span class="hk">Memory trick</span><p>${esc(d.mn)}</p></div>
 <div class="exb"><p class="ex">${mark(d.ex,w)}</p><p class="exbn">${esc(d.exb)}</p></div>
 <dl class="rel"><div><dt>Synonyms</dt><dd>${esc(d.syn)}</dd></div><div><dt>Opposites</dt><dd>${esc(d.ant)}</dd></div>${d.forms?`<div><dt>Forms</dt><dd>${esc(d.forms)}</dd></div>`:''}</dl>
 ${gs.length?`<section class="close"><h2>Close words: which one goes where</h2>${gs.map(g=>groupHtml(g,w)).join('')}</section>`:''}</div>`}
-// a picture of the word (tools/fetch_images.py), with who made it and its license, as its license asks
-function picHtml(w){const c=typeof IMAGES!='undefined'&&IMAGES[w];if(!c)return'';
-return `<figure class="pic"><img src="img/${encodeURIComponent(w)}.webp" alt="" loading="lazy"><figcaption><a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.t||'Picture')}</a>${c.by?` by ${esc(c.by)}`:''} · ${esc(c.lic)}</figcaption></figure>`}
 function cardHead(n,open){const d=D(n),w=VWL[n-1];   // open: the meaning is showing, so the Google button may show too
 return `<div class="chead"><span class="where">${where(n)}</span>${starBtn(n)}</div>
 <div class="wline"><h1 class="word">${esc(w)}</h1>${sayBtn(w)}${open?findBtn(w):''}</div>${d?`<p class="pos">${esc(d.pos)}</p>`:''}`}
